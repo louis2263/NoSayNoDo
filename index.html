@@ -58,8 +58,6 @@
   .ghost{ width:100%; padding:13px 0; font-size:17px; font-weight:700; color:var(--red);
     background:transparent; border:2px solid rgba(255,93,115,.55); border-radius:16px; }
   .or{ text-align:center; color:var(--dim); margin:16px 0 12px; }
-  .err{ display:none; background:rgba(255,93,115,.15); border:1px solid var(--red); color:#ffd7dd;
-    border-radius:12px; padding:12px 14px; margin-bottom:16px; font-size:16px; line-height:1.5; }
   .rules{ font-size:15.5px; line-height:1.85; color:#e6defc; }
   .rules b{ color:var(--gold); }
 
@@ -153,12 +151,17 @@
   #toast.on{ transform:translateX(-50%) translateY(0); }
   #toast.alarm{ background:var(--red); color:#fff; }
 
-  /* debug + version */
-  #debug{ max-width:560px; margin:6px auto 0; padding:0 16px 26px; }
-  #debug .dhead{ color:var(--dim); font-size:13px; margin-bottom:6px; }
-  #dlog{ background:rgba(0,0,0,.4); border:1px solid rgba(122,105,210,.4); border-radius:12px;
-    padding:10px 12px; font-family:ui-monospace,Menlo,monospace; font-size:12px; line-height:1.65;
-    color:#9fe8c0; max-height:150px; overflow:auto; white-space:pre-wrap; word-break:break-all; }
+  /* error banner + version */
+  #err-banner{ display:none; position:fixed; z-index:70;
+    top:calc(10px + env(safe-area-inset-top,0px)); left:12px; right:12px;
+    max-width:560px; margin:0 auto; align-items:flex-start; gap:10px;
+    background:linear-gradient(180deg,#e83e2e,#c81e2b); color:#fff;
+    border-radius:14px; padding:13px 14px; font-size:16px; font-weight:700;
+    line-height:1.5; box-shadow:0 10px 30px rgba(0,0,0,.5); }
+  #err-banner.on{ display:flex; }
+  #err-msg{ flex:1; min-width:0; word-break:break-word; }
+  #err-close{ flex:none; min-height:36px; min-width:36px; border:none; border-radius:50%;
+    background:rgba(255,255,255,.22); color:#fff; font-size:16px; font-weight:900; }
   #ver{ position:fixed; right:10px; z-index:40; pointer-events:none;
     bottom:calc(6px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
     font-size:12px; color:rgba(220,210,255,.75); text-shadow:0 1px 4px rgba(0,0,0,.8); }
@@ -179,7 +182,6 @@
   <div class="wrap">
     <h1>唔講得唔做得</h1>
     <p class="sub">你部手機個字，你自己唔睇得；<br/>其他人睇到，會引導你講出嚟／做出嚟。<br/>唔好中伏，仲要舉報引導你嘅人！</p>
-    <div class="err" id="entry-err"></div>
     <div class="card">
       <label class="lbl" for="inp-name">你個名</label>
       <input class="txt" id="inp-name" maxlength="12" placeholder="例如 Louis" autocomplete="off" />
@@ -297,35 +299,26 @@
 
 <div id="toast"></div>
 <div id="ver"></div>
-
-<div id="debug" style="display:none">
-  <div class="dhead">▼ 除錯視窗 · 除錯紀錄（出問題影低俾包包睇）</div>
-  <div id="dlog"></div>
-</div>
+<div id="err-banner" role="alert"><span id="err-msg"></span><button id="err-close" type="button" aria-label="關閉錯誤訊息">✕</button></div>
 
 <script>
 "use strict";
-var VERSION = "v2026.12.24.4";
+var VERSION = "v2026.12.31.1";
 var BUILTINS = {"日常用語": ["Hello", "Hi", "大家", "你好", "好耐冇見", "記得", "唔記得", "唔知道", "知道", "點知/點會知", "得", "唔得", "好呀", "唔好", "早晨", "你請", "請食飯", "聰明", "傻仔", "傻傻地", "我請", "Sorry", "Yes", "Good morning", "Thank you", "多謝", "唔使客氣", "You are welcome", "哦", "係你", "未試過", "試過", "AI", "豆包", "Facebook", "WhatsApp", "微信", "支付寶", "HK alipay", "微信支付", "IG", "7-eleven/ok便利店", "惠康/百佳", "屈臣氏/萬寧", "超級市場/supermarket", "360", "幾多錢", "幾時", "下次再約", "邊度", "點解", "係呀", "唔係", "幾好", "幾耐", "再見", "Bye", "拜拜", "唔該", "唔好意思", "麻煩你", "幫下手", "明白", "唔明白", "等陣/等下", "而家", "頭先", "聽日", "尋日", "今日", "後日", "晏晝", "夜晚", "朝早/早上", "幾時得閒", "冇問題", "No problem", "小心", "幾靚", "幾正", "幾抵", "幾貴", "可唔可以", "得唔得", "係咪呀", "真㗎", "唔緊要", "冇所謂", "幾時返來", "搭車", "地鐵/MTR", "巴士/Bus", "乾杯", "望鏡頭", "笑下啦", "一二三", "邊個嚟", "遲到", "食多啲", "飽喇", "好好食", "邊個煮㗎", "影大合照", "開心啲啦", "講英文", "笑而不答", "講交通工具名", "露齒大笑", "大聲講嘢", "陰聲細氣", "講數字", "講在坐人名", "講不在坐人名", "唔舉報", "舉報", "有人約", "冇人約", "早餐", "食晏", "晚餐", "宵夜", "糖水", "鋸扒", "韓國燒烤", "日本放題", "自助餐", "燒嘢食", "打麻雀"], "動作": ["企起身", "握手", "拍掌", "舉手", "High Five/擊掌", "揮手", "唔跟住做", "跟住做", "手指指人", "蓋住口笑", "扮遊水", "比OK", "比心心", "搖頭", "點頭", "豎拇指", "倒轉拇指", "掟嘢", "搖手", "吹氣", "擺甫士", "眨眼", "托頭", "叉腰", "翹腳", "摸頭", "掩嘴", "打喊路", "伸懶腰", "拍膊頭", "搭膊頭", "擁抱"], "美食": ["BBQ/燒嘢食", "打邊爐", "雞煲", "韓國燒烤", "sake/清酒", "啤酒", "劈酒", "鋸扒", "放題", "自助餐", "宵夜", "早餐", "午餐", "晚飯", "紅酒", "白酒", "威士忌", "串燒", "飲茶", "飲早茶", "點心", "蝦餃/燒賣", "叉燒包/雞包仔", "糯米雞", "春捲/炸雲吞", "Lunch/午餐", "蝦腸/叉燒腸", "煎雙蛋", "腸仔蛋", "火腿通粉", "五香肉丁麵", "奶茶/咖啡", "珍珠奶茶", "紅豆沙/綠豆沙", "芝麻糊/豆腐花", "凍飲加兩蚊/三蚊", "Pizza", "炸雞", "漢堡包", "乾炒牛河", "星洲炒米", "揚州炒飯", "福建炒飯", "菠蘿包", "雞尾包", "過橋米線", "牛腩河", "魚蛋粉", "魚蛋", "燒賣", "蘿蔔", "魚腐", "豬皮", "咖喱魚蛋", "車仔麵", "雲吞麵", "生滾粥", "及第粥", "皮蛋瘦肉粥", "腸粉", "蘿蔔糕", "馬蹄糕", "芋頭糕", "缽仔糕", "蛋撻", "菠蘿油", "薑汁撞奶", "雙皮奶", "楊枝甘露", "芒果西米露", "西多士", "三文治", "餐蛋麵", "沙嗲牛肉麵", "黑椒牛扒", "薑蔥炒蟹", "避風塘炒蟹", "椒鹽魷魚", "魚香茄子", "咕嚕肉", "糖醋排骨", "燒味拼盤", "燒鵝", "燒鴨", "白切雞", "豉油雞", "鹵水蛋"], "活動": ["打麻雀", "電動麻雀枱", "遊水", "泳池", "沙灘", "跑步", "行山", "踩單車", "減肥", "卡拉ok", "潛水", "釣魚", "睇電視", "煲劇", "Ai短劇", "打機", "泳衣/泳褲", "遊水鏡", "跑鞋", "露營", "帳幕", "睡袋", "行山杖", "頭燈", "羽毛球", "羽毛球拍", "羽毛球場", "好難book場", "籃球", "籃球場", "足球", "足球場", "排球", "滑板", "滑浪", "滑浪板", "保齡球", "相機", "影相", "畫畫", "畫簿", "顏色筆", "彈琴", "結他", "唱歌", "自彈自唱", "五線譜", "簡譜", "野餐", "放風箏", "風箏", "溜冰", "溜冰鞋", "滾軸溜冰", "划獨木舟", "獨木舟", "露營燈", "魚竿", "魚絲", "踩滑板", "拉筋"], "旅行shopping": ["銅鑼灣", "旺角", "尖沙咀", "灣仔", "迪士尼", "荔園", "中環", "摩天輪", "羅湖/深圳", "深圳灣", "蓮塘", "港珠澳", "中山", "珠海", "澳門", "葡京", "威尼斯人", "賭場", "落馬洲", "皇崗", "海洋公園", "水上樂園", "排隊", "過關", "酒店", "日本", "泰國", "澳洲", "新西蘭", "台灣", "大陸", "東京", "AIA", "簽證", "Passport", "回鄉卡", "幾舊水", "淘寶/拼多多", "機票", "機場", "登機證", "行李", "行李篋", "托運", "手提行李", "Check-in", "安檢", "候機室", "的士/Taxi", "小巴", "輕鐵", "高鐵", "車飛", "門票", "套票", "導賞團", "免稅店", "手信", "紀念品", "試身", "試食", "減價", "折扣", "優惠券", "收據", "單據", "找續", "刷卡", "八達通", "AlipayHK", "現金", "儲物櫃", "景點", "打卡", "影相", "民宿", "旅遊保險", "換錢", "匯率", "兌換店", "禁帶物品", "行李秤", "遊船河", "觀光巴士", "市集", "藥房", "百貨公司"], "交通": ["自駕遊", "揸車", "巴士", "的士", "高鐵", "地鐵", "Uber", "高德", "Google Map", "滴滴", "直通巴士", "電車", "塞車", "停車場", "踩單車", "綠頂/紅頂", "車牌", "泊車", "咪錶", "隧道", "收費亭", "迴旋處", "斑馬線", "交通燈", "路牌", "巴士站", "小巴站", "的士站", "輕鐵", "渡輪", "船飛", "碼頭", "纜車", "山頂纜車", "電單車", "客貨van", "貨車", "巴士總站", "轉車站", "入閘", "出閘", "車費", "八達通", "車cam", "港鐵", "機場快線", "雙黃線", "單黃線", "超速", "路障", "改道", "封路", "車禍", "拖車", "上斜", "落斜", "巴士線", "專線小巴", "跨境車", "泊車位", "導航"], "寵物": ["狗", "狗繩", "好聽話", "口罩", "貓", "通街走", "貓糧", "貓砂", "魚", "金魚", "撈金魚", "氣泵", "過濾器", "過濾棉", "自動餵食器", "蝦", "蟹", "蛇", "變色龍", "蜥蜴", "兔仔", "倉鼠", "龍貓", "烏龜", "獸醫", "動物醫院"], "日常用品": ["手機", "電腦", "iPhone", "平板", "充電寶", "牙刷", "毛巾", "牙膏", "沖涼液", "洗頭水", "護髮素", "拖鞋", "波鞋", "皮鞋", "長褲", "短褲", "T-卹", "風褸", "雨褸", "雨遮/雨傘", "鎖匙", "鎖匙扣", "銀包", "卡套", "眼鏡", "眼鏡布", "口罩", "紙巾", "濕紙巾", "垃圾袋", "膠袋", "水樽", "保溫壺", "杯", "碗", "筷子", "匙羹", "餐墊", "床單", "枕頭", "被", "氈", "枕套", "床褥", "地氈", "掃把", "垃圾鏟", "抹布", "廚紙", "洗潔精", "藍威寶", "紅威寶", "百潔布", "海綿", "衣架", "衫夾", "洗衣籃", "洗衣袋", "洗衣粉", "鎖", "插蘇", "電線", "耳機", "手機殼", "快充", "充電線", "貼膜", "手錶", "鐘", "梳", "鏡", "化妝棉", "潤手霜/hand cream"], "節日": ["生日快樂", "聖誕快樂", "恭喜發財", "生日蛋糕", "年糕", "聖誕樹", "聖誕燈飾", "聖誕節", "聖誕歌", "生日歌", "冬至/做冬", "冬大過年", "派利是", "逗利是", "中秋節", "月餅", "冰皮月餅", "雪糕月餅", "農曆新年", "年桔", "揮春", "對聯", "福字", "燒肉", "團年飯", "開年飯", "拜年", "賀年糖果", "賀年卡", "煙花", "炮仗", "元宵節", "湯圓", "清明節", "掃墓", "重陽節", "登高", "端午節", "粽", "鹹肉粽", "裹蒸粽", "龍舟", "扒龍船", "七夕", "情人節", "2月14", "白色情人節", "玫瑰花", "朱古力", "萬聖節", "南瓜燈", "化妝派對", "復活節", "復活蛋", "母親節", "康乃馨", "父親節", "中秋燈籠", "賞月", "賀卡", "蠟燭", "生日禮物", "交換禮物", "倒數", "跨年", "盆菜", "蘿蔔糕", "平安夜", "Merry Christmas", "聖誕老人", "聖誕禮物", "拆禮物", "抽獎", "中獎", "聖誕大餐", "火雞", "薑餅人", "雪人", "聖誕帽", "聖誕卡", "聖誕襪", "聖誕鹿", "聖誕市集", "報佳音", "聖誕派對", "聖誕假期", "12月25日", "12月26日", "放兩日", "請假請前後", "長假期", "三日兩夜", "年廿八", "洗邋遢", "年三十", "年初一", "年初二", "開年", "利是封", "紅包", "舞獅", "舞龍", "桃花", "水仙", "年花", "花市", "行花市", "瓜子", "糖蓮子", "煎堆", "油角", "笑口棗", "馬蹄糕", "芋頭糕", "髮菜", "蠔豉", "鮑魚", "魚翅", "盆菜宴", "打麻雀", "魚蝦蟹", "擲骰", "財神", "觀音借庫", "車公廟", "許願", "還神"], "聖誕節": ["聖誕快樂", "聖誕樹", "聖誕燈飾", "聖誕節", "聖誕歌", "交換禮物", "平安夜", "Merry Christmas", "聖誕老人", "聖誕禮物", "拆禮物", "抽獎", "中獎", "聖誕大餐", "火雞", "薑餅人", "雪人", "聖誕帽", "聖誕卡", "聖誕襪", "聖誕鹿", "聖誕市集", "報佳音", "聖誕派對", "聖誕假期", "12月25日", "12月26日", "放兩日", "請假請前後", "長假期", "三日兩夜"], "香港過年": ["恭喜發財", "年糕", "冬至/做冬", "冬大過年", "派利是", "逗利是", "農曆新年", "年桔", "揮春", "對聯", "福字", "燒肉", "團年飯", "開年飯", "拜年", "賀年糖果", "賀年卡", "煙花", "炮仗", "元宵節", "湯圓", "盆菜", "蘿蔔糕", "年廿八", "洗邋遢", "年三十", "年初一", "年初二", "開年", "利是封", "紅包", "舞獅", "舞龍", "桃花", "水仙", "年花", "花市", "行花市", "瓜子", "糖蓮子", "煎堆", "油角", "笑口棗", "馬蹄糕", "芋頭糕", "髮菜", "蠔豉", "鮑魚", "魚翅", "盆菜宴", "打麻雀", "魚蝦蟹", "擲骰", "財神", "觀音借庫", "車公廟", "許願", "還神"]};
 var CAT_NAMES = Object.keys(BUILTINS);
 var MAX_PLAYERS = 12;
 
-/* ================= debug / error / toast ================= */
+/* ================= log / error / toast ================= */
 function $(id){ return document.getElementById(id); }
-var dlines = [];
 function log(msg){
-  var t = new Date();
-  var ts = ("0"+t.getHours()).slice(-2)+":"+("0"+t.getMinutes()).slice(-2)+":"+("0"+t.getSeconds()).slice(-2);
-  dlines.push(ts+" "+msg);
-  if(dlines.length>80) dlines.shift();
-  var el = $("dlog"); if(el){ el.textContent = dlines.join("\n"); el.scrollTop = el.scrollHeight; }
   if(window.console) console.log("[ns] "+msg);
 }
 function showError(msg){
   log("錯誤："+msg);
-  var e = $("entry-err"); e.textContent = msg; e.style.display = "block";
+  $("err-msg").textContent = msg;
+  $("err-banner").classList.add("on");
 }
-function clearError(){ $("entry-err").style.display = "none"; }
+function clearError(){ $("err-banner").classList.remove("on"); }
 var toastTimer = null;
 function toast(msg, alarm){
   var t = $("toast"); t.textContent = msg;
@@ -334,7 +327,7 @@ function toast(msg, alarm){
   toastTimer = setTimeout(function(){ t.className = ""; }, alarm ? 3600 : 2600);
 }
 window.addEventListener("error", function(ev){
-  log("JS錯誤："+(ev.message||ev.type));
+  showError("出咗問題："+(ev.message||ev.type));
 });
 
 /* ================= audio + vibrate ================= */
@@ -460,7 +453,6 @@ function showPage(id){
   ["page-cover","page-entry","page-lobby","page-game","page-result"].forEach(function(p){
     $(p).classList.toggle("on", p===id);
   });
-  $("debug").style.display = (id==="page-cover") ? "none" : "block";
   leaveGuardUntil = Date.now() + 900;
 }
 
@@ -1009,6 +1001,7 @@ function dismissRoom(){
 
 /* ================= 綁定 ================= */
 $("ver").textContent = VERSION;
+$("err-close").addEventListener("click", clearError);
 $("btn-enter").addEventListener("click", function(){
   audio(); beep(880, 0.15, 0, "sine", 0.2);
   log("進入遊戲 "+VERSION+" 字庫分類="+CAT_NAMES.map(function(c){return c+":"+(BUILTINS[c]||[]).length;}).join(" "));
